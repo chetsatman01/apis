@@ -12,7 +12,7 @@ const USER_AGENT =
 
 const FALLBACK_BACKEND_BASE = 'https://mznxiwqjdiq00239q.space';
 const FORCED_PROXY_BASE = 'https://xp.dipanshudwive09.workers.dev/';
-const DEFAULT_TMDB_API_KEY = process.env.TMDB_API_KEY || '439c478a771f35c05022f9feabcca01c';
+const DEFAULT_TMDB_API_KEY = '439c478a771f35c05022f9feabcca01c';
 const TMDB_BASE_URL = 'https://api.themoviedb.org/3';
 const FETCH_TIMEOUT_MS = 5_500;
 const FETCH_RETRIES = 0;
@@ -1117,18 +1117,18 @@ function mapProbeResultsToStreams(results: ServerProbeResult[], tmdb: TmdbDetail
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams;
 
-  const idParam = searchParams.get('id');
-  const tmdbId = toPositiveInt(idParam);
+  const tmdbParam = searchParams.get('tmdb') || searchParams.get('tmdbId');
+  const tmdbId = toPositiveInt(tmdbParam);
 
-  const seasonParam = searchParams.get('s');
-  const episodeParam = searchParams.get('e');
+  const seasonParam = searchParams.get('s') || searchParams.get('season');
+  const episodeParam = searchParams.get('e') || searchParams.get('episode');
 
   const season = toPositiveInt(seasonParam);
   const episode = toPositiveInt(episodeParam);
   const inputToken = searchParams.get('token') || searchParams.get('altcha');
 
   if (!tmdbId) {
-    return NextResponse.json({ success: false, error: 'Invalid or missing tmdb id' }, { status: 400 });
+    return NextResponse.json({ success: false, error: 'Invalid or missing tmdb parameter' }, { status: 400 });
   }
 
   if ((season && !episode) || (!season && episode)) {
@@ -1239,7 +1239,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       success: streams.length > 0,
       tmdbId: String(watchInfo.tmdbId),
-      mediaType: tmdb.mediaType,
+      type: tmdb.mediaType,
       ...(watchInfo.season && watchInfo.episode
         ? { season: watchInfo.season, episode: watchInfo.episode }
         : {}),
