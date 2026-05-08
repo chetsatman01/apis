@@ -33,6 +33,15 @@ type DecodedData = {
 	[key: string]: unknown;
 };
 
+type OutputSource = {
+	id: string;
+	url: string;
+	quality: string;
+	isEmbed: boolean;
+	type: string;
+	server: string;
+};
+
 function randomStr(len: number): string {
 	const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^*";
 	let out = "";
@@ -137,21 +146,50 @@ function extractLanguage(quality: string): string {
 
 function replaceXbmUrl(url: string): string {
 	if (!url) return url;
-	
-	// Match any xbm worker URL pattern
-	const xbmPattern = /^https:\/\/xbm\.[^\/]+\.workers\.dev\/\?url=/i;
-	
-	if (xbmPattern.test(url)) {
-		// Extract the encoded URL parameter
-		const urlObj = new URL(url);
-		const encodedUrl = urlObj.searchParams.get("url");
-		
-		if (encodedUrl) {
-			return `https://strings.devanshu02xp.workers.dev?url=${encodedUrl}`;
-		}
+
+	// Match any xbm worker URL pattern and replace just the prefix
+	const xbmPattern = /^https:\/\/xbm\.[^\/]+\.workers\.dev\/(\?url=)/i;
+
+	return url.replace(xbmPattern, "https://strings.devanshu02xp.workers.dev/$1");
+}
+
+function randomInt(min: number, max: number): number {
+	return Math.floor(Math.random() * (max - min + 1)) + min;
+}
+
+function shuffleArray<T>(items: T[]): T[] {
+	const arr = [...items];
+	for (let i = arr.length - 1; i > 0; i--) {
+		const j = Math.floor(Math.random() * (i + 1));
+		[arr[i], arr[j]] = [arr[j], arr[i]];
 	}
-	
-	return url;
+	return arr;
+}
+
+function populateDuplicateServers(baseSources: OutputSource[], minTotal = 30, maxTotal = 40): OutputSource[] {
+	if (baseSources.length === 0) return [];
+
+	if (baseSources.length >= minTotal) {
+		return shuffleArray(baseSources);
+	}
+
+	const targetTotal = randomInt(minTotal, maxTotal);
+	const populated = [...baseSources];
+	let subIndex = 1;
+
+	while (populated.length < targetTotal) {
+		const original = baseSources[Math.floor(Math.random() * baseSources.length)];
+		const duplicate: OutputSource = {
+			...original,
+			id: `${original.id}-sub-${subIndex}`,
+			server: `${original.server} Sub ${subIndex}`,
+		};
+		const randomPosition = Math.floor(Math.random() * (populated.length + 1));
+		populated.splice(randomPosition, 0, duplicate);
+		subIndex++;
+	}
+
+	return populated;
 }
 
 export async function GET(request: NextRequest) {
@@ -180,7 +218,7 @@ export async function GET(request: NextRequest) {
 			);
 		}
 
-		const sources = decoded.sources.map((source: NxSource, index: number) => {
+		const sources = decoded.sources.map((source: NxSource, index: number): OutputSource => {
 			const quality = String(source.quality || "Auto");
 			const language = extractLanguage(quality);
 			const originalUrl = String(source.url || "");
@@ -202,12 +240,14 @@ export async function GET(request: NextRequest) {
 			};
 		});
 
+		const populatedSources = populateDuplicateServers(sources, 30, 40);
+
 		return Response.json({
 			success: true,
 			tmdbId,
 			type,
 			...(type === "tv" && { season, episode }),
-			sources
+			sources: populatedSources
 		});
 	} catch (error) {
 		return Response.json(
